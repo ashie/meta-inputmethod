@@ -1,0 +1,36 @@
+From b22ec88ae27e780d2412c557cff0eeb99848d6ad Mon Sep 17 00:00:00 2001
+From: Takuro Ashie <ashie@clear-code.com>
+Date: Wed, 4 Aug 2021 09:51:53 +0900
+Subject: [PATCH 2/2] Add cmake option ENABLE_METAINFO
+
+Signed-off-by: Takuro Ashie <ashie@clear-code.com>
+---
+ CMakeLists.txt | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index c9275f3..7525c5e 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -12,6 +12,8 @@ find_package(Gettext REQUIRED)
+ include(FeatureSummary)
+ include(GNUInstallDirs)
+ include(ECMSetupVersion)
++option(ENABLE_METAINFO "Enable AppStream metainfo" On)
++
+ include(ECMUninstallTarget)
+ 
+ option(ENABLE_TEST "Build Test" On)
+@@ -41,7 +43,9 @@ if (ENABLE_TEST)
+     endif()
+ endif ()
+ 
++if (ENABLE_METAINFO)
+ fcitx5_translate_desktop_file(org.fcitx.Fcitx5.Addon.Chewing.metainfo.xml.in
+                               org.fcitx.Fcitx5.Addon.Chewing.metainfo.xml XML)
+ install(FILES "${CMAKE_CURRENT_BINARY_DIR}/org.fcitx.Fcitx5.Addon.Chewing.metainfo.xml" DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
++endif()
+ feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)
+-- 
+2.32.0
+

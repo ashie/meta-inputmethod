@@ -1,0 +1,26 @@
+From 9b782dfa3941295a01234ce6472c67c5fc3e88a7 Mon Sep 17 00:00:00 2001
+From: Takuro Ashie <ashie@clear-code.com>
+Date: Wed, 4 Aug 2021 09:50:58 +0900
+Subject: [PATCH 1/2] Add CMAKE_SYSROOT to find additional cmake file
+
+Signed-off-by: Takuro Ashie <ashie@clear-code.com>
+---
+ CMakeLists.txt | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5151e47..c9275f3 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -22,7 +22,7 @@ if (NOT DEFINED CHEWING_TARGET)
+     set(CHEWING_TARGET PkgConfig::Chewing)
+ endif()
+ 
+-include("${FCITX_INSTALL_CMAKECONFIG_DIR}/Fcitx5Utils/Fcitx5CompilerSettings.cmake")
++include("${CMAKE_SYSROOT}${FCITX_INSTALL_CMAKECONFIG_DIR}/Fcitx5Utils/Fcitx5CompilerSettings.cmake")
+ 
+ add_subdirectory(src)
+ add_subdirectory(data)
+-- 
+2.32.0
+
