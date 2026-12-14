@@ -1,0 +1,27 @@
+From 32518f39ccd4db7707a0e98e20aa99a7df86fd68 Mon Sep 17 00:00:00 2001
+From: Weng Xuetian <wengxt@gmail.com>
+Date: Fri, 5 Nov 2021 09:58:25 -0700
+Subject: [PATCH] Add include <limits>
+
+Upstream-Status: Backport [https://github.com/fcitx/fcitx5-gtk/commit/540b49323c9b1d755d022c21c980279fb9d9f214]
+
+(cherry picked from commit 540b49323c9b1d755d022c21c980279fb9d9f214)
+---
+ gtk3/fcitxtheme.cpp | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/gtk3/fcitxtheme.cpp b/gtk3/fcitxtheme.cpp
+index c386017..075e548 100644
+--- a/gtk3/fcitxtheme.cpp
++++ b/gtk3/fcitxtheme.cpp
+@@ -10,6 +10,7 @@
+ #include <fcntl.h>
+ #include <gdk-pixbuf/gdk-pixbuf.h>
+ #include <gio/gunixinputstream.h>
++#include <limits>
+ #include <pango/pangocairo.h>
+ 
+ namespace fcitx::gtk {
+-- 
+2.43.0
+

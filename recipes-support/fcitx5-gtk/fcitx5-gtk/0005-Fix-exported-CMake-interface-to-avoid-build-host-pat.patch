@@ -1,0 +1,69 @@
+From 408d2bd498f50e89f41b8bfb8b3367c40b2b473f Mon Sep 17 00:00:00 2001
+From: Takuro Ashie <ashie@clear-code.com>
+Date: Fri, 11 Dec 2026 07:58:39 +0900
+Subject: [PATCH] Fix exported CMake interface to avoid build host paths
+
+The installed Fcitx5GClientTargets.cmake embedded the raw pkg-config
+include directories of Gio2 and GObject2, leaking build directory
+paths into the dev package and breaking consumers built in a
+different sysroot.
+
+- Export our own include directory relative to the install prefix.
+- Do not export the include paths of the producer's dependencies.
+- Supply Gio2 and GObject2, which the public headers require, as
+  PUBLIC usage requirements via imported target names.
+- Re-create those imported targets in Fcitx5GClientConfig.cmake so
+  that the consumer detects them in its own environment.
+
+Upstream-Status: Pending
+---
+ fcitx-gclient/CMakeLists.txt               | 15 +++++++++------
+ fcitx-gclient/Fcitx5GClientConfig.cmake.in |  8 ++++++++
+ 2 files changed, 17 insertions(+), 6 deletions(-)
+
+diff --git a/fcitx-gclient/CMakeLists.txt b/fcitx-gclient/CMakeLists.txt
+index 24085d4..476c565 100644
+--- a/fcitx-gclient/CMakeLists.txt
++++ b/fcitx-gclient/CMakeLists.txt
+@@ -43,13 +43,16 @@ set_target_properties(Fcitx5GClient
+   )
+ target_include_directories(Fcitx5GClient
+     PUBLIC
+-        "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/..;${CMAKE_CURRENT_BINARY_DIR}>"
+-        "$<INSTALL_INTERFACE:${CMAKE_INSTALL_FULL_INCLUDEDIR}>/Fcitx5/GClient"
+-    INTERFACE
+-        "${Gio2_INCLUDE_DIRS}"
+-        "${GObject2_INCLUDE_DIRS}"
++        "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/..;${CMAKE_CURRENT_BINARY_DIR};${Gio2_INCLUDE_DIRS};${GObject2_INCLUDE_DIRS}>"
++        "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>/Fcitx5/GClient"
+ )
+-target_link_libraries(Fcitx5GClient LINK_PRIVATE PkgConfig::Gio2 PkgConfig::GLib2 PkgConfig::GObject2)
++# GLib2 is only needed to build this library itself.
++target_link_libraries(Fcitx5GClient PRIVATE PkgConfig::GLib2)
++# The public headers include <gio/gio.h> and <glib-object.h>, so Gio2 and
++# GObject2 are usage requirements. They are exported as PkgConfig imported
++# target names and re-detected by Fcitx5GClientConfig.cmake on the consumer
++# side, instead of embedding the build-time include directories here.
++target_link_libraries(Fcitx5GClient PUBLIC PkgConfig::Gio2 PkgConfig::GObject2)
+ 
+ configure_file(Fcitx5GClient.pc.in ${CMAKE_CURRENT_BINARY_DIR}/Fcitx5GClient.pc @ONLY)
+ 
+diff --git a/fcitx-gclient/Fcitx5GClientConfig.cmake.in b/fcitx-gclient/Fcitx5GClientConfig.cmake.in
+index 4963f0c..184f2cd 100644
+--- a/fcitx-gclient/Fcitx5GClientConfig.cmake.in
++++ b/fcitx-gclient/Fcitx5GClientConfig.cmake.in
+@@ -1,3 +1,11 @@
+ @PACKAGE_INIT@
+ 
++# The public headers include <gio/gio.h> and <glib-object.h>.
++# Re-create the PkgConfig imported targets referenced by
++# Fcitx5GClientTargets.cmake so the consumer supplies its own
++# GLib/GIO/GObject include directories and link flags.
++find_package(PkgConfig REQUIRED)
++pkg_check_modules(Gio2 REQUIRED IMPORTED_TARGET "gio-2.0")
++pkg_check_modules(GObject2 REQUIRED IMPORTED_TARGET "gobject-2.0")
++
+ include("${CMAKE_CURRENT_LIST_DIR}/Fcitx5GClientTargets.cmake")
+-- 
+2.43.0
+
