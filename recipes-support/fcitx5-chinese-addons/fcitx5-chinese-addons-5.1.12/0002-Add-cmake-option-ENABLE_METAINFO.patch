@@ -1,0 +1,37 @@
+From 96ee8f50900c97bd46b680f9a1651aed4d66ecb7 Mon Sep 17 00:00:00 2001
+From: Takuro Ashie <ashie@clear-code.com>
+Date: Wed, 4 Aug 2021 14:11:13 +0900
+Subject: [PATCH 2/3] Add cmake option ENABLE_METAINFO
+
+Signed-off-by: Takuro Ashie <ashie@clear-code.com>
+---
+ CMakeLists.txt | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 3520c0b..35e3c41 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -37,6 +37,7 @@ option(ENABLE_CLOUDPINYIN "Build cloud pinyin addon" On)
+ option(ENABLE_DATA "Build data" On)
+ 
+ if (ENABLE_OPENCC)
++option(ENABLE_METAINFO "Enable AppStream metainfo" On)
+     find_package(OpenCC 1.0.1 REQUIRED)
+ endif()
+ 
+@@ -95,9 +96,11 @@ if (ENABLE_TEST)
+     endif()
+ endif ()
+ 
++if (ENABLE_METAINFO)
+ fcitx5_translate_desktop_file(org.fcitx.Fcitx5.Addon.ChineseAddons.metainfo.xml.in
+     org.fcitx.Fcitx5.Addon.ChineseAddons.metainfo.xml XML)
+ 
+ install(FILES "${CMAKE_CURRENT_BINARY_DIR}/org.fcitx.Fcitx5.Addon.ChineseAddons.metainfo.xml" DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
++endif()
+ 
+ feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)
+-- 
+2.32.0
+
