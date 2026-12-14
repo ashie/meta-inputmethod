@@ -20,6 +20,7 @@ SRC_URI:append = "\
     file://0001-Add-CMAKE_SYSROOT-to-find-additional-cmake-file.patch \
     file://0002-Add-cmake-option-ENABLE_METAINFO.patch \
     file://0003-Work-arround-to-execute-libime_pinyindict-for-cross-.patch \
+    file://0004-Use-fmt-runtime-for-translated-format-strings.patch \
 "
 
 inherit cmake pkgconfig
