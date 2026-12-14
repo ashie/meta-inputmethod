@@ -1,0 +1,62 @@
+From 1d7d3c748e581c81b9d0b17c1d52f58724dbbf74 Mon Sep 17 00:00:00 2001
+From: Takuro Ashie <ashie@clear-code.com>
+Date: Wed, 9 Dec 2026 14:56:41 +0900
+Subject: [PATCH] Fix build with C++20 propagated by Fcitx5 5.1.14
+
+When this 5.0.5 source is built as C++20 - which Fcitx5 5.1.14
+propagates to its consumers through Fcitx5CompilerSettings.cmake -
+the build fails with two errors:
+
+  im/overrideparser.cpp:48: error: 'stable_sort' is not a member of 'std'
+  error: call to non-'constexpr' function
+    'const char* fcitx::translateDomain(const char*, const char*)'
+
+std::stable_sort requires <algorithm>, which was only pulled in
+transitively when compiling as C++17; add the include.
+
+fmt 10 checks the format string at compile time using consteval when
+compiling as C++20, and fcitx::translateDomain() is not constexpr, so
+wrap the translated string in fmt::runtime(), which is the explicit
+run-time format string support fmt 10 requires in this situation. The
+translated msgid, the format argument and the display handling are
+unchanged; no include is needed because fmt/format.h is already
+included in im/engine.cpp.
+
+Upstream-Status: Inappropriate [upstream 5.1.x and master already fix
+both sites differently: im/overrideparser.cpp has #include <algorithm>
+and the fmt::format(_("...")) call in im/engine.cpp was rewritten to
+the formatting API of fcitx-utils itself (_("{0} (M17N)", ...)). This
+patch only adapts the kept 5.0.5 source to C++20]
+---
+ im/engine.cpp         | 2 +-
+ im/overrideparser.cpp | 1 +
+ 2 files changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/im/engine.cpp b/im/engine.cpp
+index 12f6125..4cf2cf6 100644
+--- a/im/engine.cpp
++++ b/im/engine.cpp
+@@ -334,7 +334,7 @@ std::vector<InputMethodEntry> M17NEngine::listInputMethods() {
+         std::string iconName;
+         auto uniqueName = stringutils::concat("m17n_", lang, "_", name);
+         auto fxName = fmt::format(
+-            _("{0} (M17N)"),
++            fmt::runtime(_("{0} (M17N)")),
+             (item && item->i18nName.size()) ? _(item->i18nName) : name);
+ 
+         info = minput_get_title_icon(mlang, mname);
+diff --git a/im/overrideparser.cpp b/im/overrideparser.cpp
+index 12cad3a..8afc41d 100644
+--- a/im/overrideparser.cpp
++++ b/im/overrideparser.cpp
+@@ -5,6 +5,7 @@
+  *
+  */
+ #include "overrideparser.h"
++#include <algorithm>
+ #include <fcitx-utils/stringutils.h>
+ 
+ using namespace fcitx;
+-- 
+2.43.0
+
