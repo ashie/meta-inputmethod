@@ -1,0 +1,47 @@
+From 89e12a59fda0d15a81bbbfd868903d9f01d4f1ff Mon Sep 17 00:00:00 2001
+From: Takuro Ashie <ashie@clear-code.com>
+Date: Wed, 9 Dec 2026 06:57:59 +0900
+Subject: [PATCH 5/5] Resolve module include directories against the consumer's
+ sysroot
+
+fcitx5_export_module() writes the module header directory into
+Fcitx5Module<NAME>.cmake as an absolute path. The target it defines is
+an INTERFACE library rather than an imported one, so CMake does not
+notice the missing path while configuring; the path is only handed to
+the compiler, and a consumer that uses the development files from a
+different prefix fails later, when a module header is included:
+
+  fatal error: spell_public.h: No such file or directory
+
+This is a different failure from the one fixed by the previous commit:
+that one is an imported target and stops CMake during generation, this
+one is an interface target and stops the compiler.
+
+Prefix the path with ${CMAKE_SYSROOT}. configure_file(... @ONLY) does
+not expand ${VAR}, so the string stays in the installed file and is
+evaluated where the package is used, which follows the consumer's own
+sysroot instead of the one this build was configured with. The install
+destination of the headers and the runtime paths are not changed.
+
+Verified by configuring and compiling a project that calls
+find_package(Fcitx5Module REQUIRED COMPONENTS Spell) and includes
+spell_public.h against the installed files of this build.
+
+Upstream-Status: Inappropriate [compatibility with the existing Yocto sysroot layout]
+---
+ src/lib/fcitx-utils/Fcitx5ModuleTemplate.cmake.in | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/lib/fcitx-utils/Fcitx5ModuleTemplate.cmake.in b/src/lib/fcitx-utils/Fcitx5ModuleTemplate.cmake.in
+index e51f044a..ab7b470b 100644
+--- a/src/lib/fcitx-utils/Fcitx5ModuleTemplate.cmake.in
++++ b/src/lib/fcitx-utils/Fcitx5ModuleTemplate.cmake.in
+@@ -4,4 +4,4 @@ endif()
+ 
+ add_library(@FEM_TARGET@-interface INTERFACE)
+ add_library(Fcitx5::Module::@FEM_EXPORTNAME@ ALIAS @FEM_TARGET@-interface)
+-set_target_properties(@FEM_TARGET@-interface PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "@_MODULE_HEADER_DIR@")
++set_target_properties(@FEM_TARGET@-interface PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_SYSROOT}@_MODULE_HEADER_DIR@")
+-- 
+2.43.0
+

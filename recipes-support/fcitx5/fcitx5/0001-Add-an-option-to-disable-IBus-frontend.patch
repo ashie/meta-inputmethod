@@ -1,0 +1,48 @@
+From 3199ffe8a54c8f031538e96ffa8d074b9d5e5640 Mon Sep 17 00:00:00 2001
+From: Takuro Ashie <ashie@clear-code.com>
+Date: Sat, 5 Dec 2026 13:32:05 +0900
+Subject: [PATCH 1/2] Add an option to disable IBus frontend
+
+The IBus frontend is built whenever D-Bus support is enabled, so there is
+no way to build fcitx5 with D-Bus but without the IBus frontend. Setups
+where applications talk to fcitx5 over Wayland, XIM or D-Bus do not need
+it, and building it also pulls in a dependency on libuuid.
+
+Add an ENABLE_IBUS option, defaulting to ON, so that the IBus frontend
+alone can be left out of the build.
+
+Upstream-Status: Pending
+Signed-off-by: Takuro Ashie <ashie@clear-code.com>
+---
+ CMakeLists.txt              | 1 +
+ src/frontend/CMakeLists.txt | 4 +++-
+ 2 files changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 0c6cde37..1361e901 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -31,6 +31,7 @@ option(ENABLE_ENCHANT "Enable enchant for word predication" On)
+ option(ENABLE_X11 "Enable X11 support" On)
+ option(ENABLE_WAYLAND "Enable wayland support" On)
+ option(ENABLE_DBUS "Enable DBus" On)
++option(ENABLE_IBUS "Enable IBus frontend" On)
+ option(ENABLE_DOC "Build doxygen" Off)
+ option(ENABLE_SERVER "Build a fcitx as server, disable this option if you want to use fcitx as an embedded library." On)
+ option(ENABLE_KEYBOARD "Enable key event translation with XKB and build keyboard engine" On)
+diff --git a/src/frontend/CMakeLists.txt b/src/frontend/CMakeLists.txt
+index 74497d8a..e8f5f589 100644
+--- a/src/frontend/CMakeLists.txt
++++ b/src/frontend/CMakeLists.txt
+@@ -9,5 +9,7 @@ endif()
+ if (ENABLE_DBUS)
+     add_subdirectory(dbusfrontend)
+     add_subdirectory(fcitx4frontend)
+-    add_subdirectory(ibusfrontend)
++    if (ENABLE_IBUS)
++        add_subdirectory(ibusfrontend)
++    endif()
+ endif()
+-- 
+2.43.0
+

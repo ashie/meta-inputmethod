@@ -1,0 +1,348 @@
+From 564f177ff9ac989bfc7488450e4ff1c33d2fb6a7 Mon Sep 17 00:00:00 2001
+From: Takuro Ashie <ashie@clear-code.com>
+Date: Mon, 7 Dec 2026 21:32:11 +0900
+Subject: [PATCH] Select std::format or fmtlib based on the build configuration
+
+<format> requires libstdc++ 13, so Fcitx5Utils could not be built with
+older C++20 compilers such as GCC 11 even though the CMake standard is
+already C++20. Decide the formatting implementation in the build system
+instead of assuming that it is available.
+
+CMakeLists.txt uses check_cxx_source_compiles() to compile and link a
+program that really calls std::format, because feature test macros alone
+do not tell whether the standard library is complete enough. Only when
+that check fails is find_package(fmt 10 REQUIRED) used, and the selected
+implementation is reported with message(STATUS ...) so that it can be
+read from the configure log. fmt 10 or newer is required: fmt 9 formats
+std::chrono sys_time values in the local time zone, while fmt 10 and
+std::format both use UTC, which is what src/lib/fcitx-utils/log.cpp
+relies on.
+
+src/lib/fcitx-utils/CMakeLists.txt links fmt::fmt PRIVATE and defines
+FCITX_USE_FMT for this target's own sources only, so nothing about fmt
+reaches the installed CMake config file or the pkg-config file.
+semver.cpp, misc.cpp, eventloopinterface.cpp and log.cpp include and
+call fmt or std::format following one order only: FCITX_USE_FMT first,
+then __cpp_lib_format, and #error when neither is available. fmt 10 has
+no formatter for std::chrono::zoned_time, so the fmt branch formats the
+time point directly; the std::format branch keeps the upstream
+__cpp_lib_chrono check unchanged.
+
+i18n.h documents the same order for the format-enabled templates. When
+neither implementation is available the templates are not declared at
+all, which keeps the plain overloads usable from C++17. A consumer that
+wants to instantiate them against fmt has to define FCITX_USE_FMT,
+provide the fmt headers and link fmt itself, because Fcitx5Utils does
+not propagate fmt.
+
+Upstream-Status: Inappropriate [compatibility with GCC 11 build hosts]
+---
+ CMakeLists.txt                             | 32 ++++++++++++
+ src/lib/fcitx-utils/CMakeLists.txt         | 11 ++++
+ src/lib/fcitx-utils/eventloopinterface.cpp | 13 +++++
+ src/lib/fcitx-utils/i18n.h                 | 61 +++++++++++++++++++++-
+ src/lib/fcitx-utils/log.cpp                | 20 +++++++
+ src/lib/fcitx-utils/misc.cpp               | 13 +++++
+ src/lib/fcitx-utils/semver.cpp             | 13 +++++
+ 7 files changed, 162 insertions(+), 1 deletion(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 7ee4e487..cba20424 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -204,6 +204,38 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+ include(Fcitx5CompilerSettings)
+ check_cxx_compiler_flag(-Wno-deprecated-declarations HAVE_NO_DEPRECATED_DECLARATIONS)
+ 
++#######################################################################
++# std::format availability
++#######################################################################
++# Not every supported compiler provides <format> (e.g. GCC < 13). The
++# sources and the public i18n.h select the formatting implementation in
++# one order only: an explicit FCITX_USE_FMT define first, otherwise
++# std::format when the standard library provides it (__cpp_lib_format).
++# FCITX_USE_FMT is set by this project only when the check below fails, so
++# what gets compiled always follows the result of this check. Availability
++# cannot be decided from feature test macros alone, so the check compiles
++# and links a program that really calls std::format; CMAKE_CXX_STANDARD is
++# already 20 here (Fcitx5CompilerSettings) and check_cxx_source_compiles
++# runs try_compile, which does not execute the result.
++include(CheckCXXSourceCompiles)
++check_cxx_source_compiles("
++#include <format>
++#include <string>
++int main() {
++    std::string s = std::format(\"{}\", 42);
++    return s.empty();
++}
++" FCITX_HAS_STD_FORMAT)
++if (FCITX_HAS_STD_FORMAT)
++    message(STATUS "Fcitx5 format implementation: std::format")
++else()
++    # fmt 10 or newer is required: fmt 9 formats std::chrono sys_time in the
++    # local time zone, while fmt 10 and std::format both use UTC, which is
++    # what src/lib/fcitx-utils/log.cpp relies on.
++    find_package(fmt 10 REQUIRED)
++    message(STATUS "Fcitx5 format implementation: fmt ${fmt_VERSION}")
++endif()
++
+ set(FCITX_INSTALL_PREFIX ${CMAKE_INSTALL_PREFIX})
+ set(FCITX_INSTALL_SYSCONFDIR ${CMAKE_INSTALL_FULL_SYSCONFDIR})
+ set(FCITX_INSTALL_INCLUDEDIR ${CMAKE_INSTALL_FULL_INCLUDEDIR})
+diff --git a/src/lib/fcitx-utils/CMakeLists.txt b/src/lib/fcitx-utils/CMakeLists.txt
+index fe71b8f8..8fdf14f3 100644
+--- a/src/lib/fcitx-utils/CMakeLists.txt
++++ b/src/lib/fcitx-utils/CMakeLists.txt
+@@ -155,6 +155,17 @@ if(LIBKVM_FOUND)
+     target_link_libraries(Fcitx5Utils PRIVATE LibKVM::LibKVM)
+ endif()
+ target_link_libraries(Fcitx5Utils PRIVATE ${FCITX_UTILS_DEPS})
++if (NOT FCITX_HAS_STD_FORMAT)
++    # fmt is an implementation detail of Fcitx5Utils: it is linked PRIVATE
++    # and FCITX_USE_FMT is defined for this target's own sources only, so
++    # nothing about fmt is exported to the installed CMake config or the
++    # pkg-config file. A consumer that wants to instantiate the
++    # format-enabled templates of i18n.h against fmt has to define
++    # FCITX_USE_FMT, provide the fmt headers and link fmt (>= 10) itself;
++    # see the comment in i18n.h.
++    target_link_libraries(Fcitx5Utils PRIVATE fmt::fmt)
++    target_compile_definitions(Fcitx5Utils PRIVATE FCITX_USE_FMT)
++endif()
+ 
+ configure_file(Fcitx5Utils.pc.in ${CMAKE_CURRENT_BINARY_DIR}/Fcitx5Utils.pc @ONLY)
+ 
+diff --git a/src/lib/fcitx-utils/eventloopinterface.cpp b/src/lib/fcitx-utils/eventloopinterface.cpp
+index 0b66801e..d2c0468a 100644
+--- a/src/lib/fcitx-utils/eventloopinterface.cpp
++++ b/src/lib/fcitx-utils/eventloopinterface.cpp
+@@ -9,7 +9,16 @@
+ #include <cstring>
+ #include <ctime>
+ #include <stdexcept>
++#include <version>
++// std::format, or fmtlib when the build system defines FCITX_USE_FMT
++// because its std::format check failed; see the comment in i18n.h.
++#if defined(FCITX_USE_FMT)
++#include <fmt/core.h>
++#elif defined(__cpp_lib_format)
+ #include <format>
++#else
++#error "Fcitx5Utils needs std::format or fmtlib with FCITX_USE_FMT defined"
++#endif
+ 
+ namespace fcitx {
+ 
+@@ -23,7 +32,11 @@ std::string getErrorMessage(int error) {
+     if (error < 0) {
+         error = -error;
+     }
++#if defined(FCITX_USE_FMT)
++    return fmt::format("EventLoopException: {0}", std::strerror(error));
++#else
+     return std::format("EventLoopException: {0}", std::strerror(error));
++#endif
+ }
+ 
+ } // namespace
+diff --git a/src/lib/fcitx-utils/i18n.h b/src/lib/fcitx-utils/i18n.h
+index 74911c79..30ec77ae 100644
+--- a/src/lib/fcitx-utils/i18n.h
++++ b/src/lib/fcitx-utils/i18n.h
+@@ -12,6 +12,26 @@
+ #include <type_traits>
+ #include <fcitx-utils/fcitxutils_export.h>
+ #if __cplusplus >= 202002L
++#include <version>
++#endif
++
++// The format-enabled overloads below need a formatting implementation.
++// The selection order is the same as in the Fcitx5Utils sources:
++//   1. FCITX_USE_FMT is defined -> fmtlib (>= 10). This is an explicit
++//      opt-in and takes precedence, so defining it never silently falls
++//      back to std::format.
++//   2. Otherwise __cpp_lib_format -> std::format.
++//   3. Neither -> the templates below are not declared at all, which
++//      keeps the plain overloads usable from C++17.
++//
++// Fcitx5Utils defines FCITX_USE_FMT for its own sources only and links
++// fmt privately, so nothing about fmt propagates through the Fcitx5Utils
++// target. A consumer that wants to instantiate these templates against
++// fmt has to define FCITX_USE_FMT, make the fmt headers visible and link
++// fmt (>= 10) itself.
++#if defined(FCITX_USE_FMT)
++#include <fmt/core.h>
++#elif defined(__cpp_lib_format)
+ #include <format>
+ #endif
+ 
+@@ -35,7 +55,45 @@ translateDomainCtx(const char *domain, const char *ctx, const char *s);
+ FCITXUTILS_EXPORT void registerDomain(const char *domain,
+                                       const std::filesystem::path &dir);
+ 
+-#if __cplusplus >= 202002L
++#if defined(FCITX_USE_FMT)
++
++template <typename... Args>
++auto translate(fmt::format_string<Args...> s, Args &&...args)
++    -> std::enable_if_t<(sizeof...(Args) >= 1), std::string> {
++    return fmt::vformat(translate(std::string(s.get().data(), s.get().size())),
++                        fmt::make_format_args(args...));
++}
++
++template <typename... Args>
++auto translateCtx(const char *ctx, fmt::format_string<Args...> s,
++                  Args &&...args)
++    -> std::enable_if_t<(sizeof...(Args) >= 1), std::string> {
++    return fmt::vformat(
++        translateCtx(ctx, std::string(s.get().data(), s.get().size())),
++        fmt::make_format_args(args...));
++}
++
++template <typename... Args>
++auto translateDomain(const char *domain, fmt::format_string<Args...> s,
++                     Args &&...args)
++    -> std::enable_if_t<(sizeof...(Args) >= 1), std::string> {
++    return fmt::vformat(
++        translateDomain(domain, std::string(s.get().data(), s.get().size())),
++        fmt::make_format_args(args...));
++}
++
++template <typename... Args>
++auto translateDomainCtx(const char *domain, const char *ctx,
++                        fmt::format_string<Args...> s, Args &&...args)
++    -> std::enable_if_t<(sizeof...(Args) >= 1), std::string> {
++    return fmt::vformat(translateDomainCtx(
++                            domain, ctx,
++                            std::string(s.get().data(), s.get().size())),
++                        fmt::make_format_args(args...));
++}
++
++#elif defined(__cpp_lib_format)
++
+ template <typename... Args>
+ auto translate(std::format_string<Args...> s, Args &&...args)
+     -> std::enable_if_t<(sizeof...(Args) >= 1), std::string> {
+@@ -66,6 +124,7 @@ auto translateDomainCtx(const char *domain, const char *ctx,
+     return std::vformat(translateDomainCtx(domain, ctx, std::string(s.get())),
+                         std::make_format_args(args...));
+ }
++
+ #endif
+ 
+ } // namespace fcitx
+diff --git a/src/lib/fcitx-utils/log.cpp b/src/lib/fcitx-utils/log.cpp
+index 6e9d18ab..c5674d0c 100644
+--- a/src/lib/fcitx-utils/log.cpp
++++ b/src/lib/fcitx-utils/log.cpp
+@@ -20,7 +20,16 @@
+ #include <unordered_set>
+ #include <utility>
+ #include <vector>
++#include <version>
++// std::format, or fmtlib when the build system defines FCITX_USE_FMT
++// because its std::format check failed; see the comment in i18n.h.
++#if defined(FCITX_USE_FMT)
++#include <fmt/chrono.h>
++#elif defined(__cpp_lib_format)
+ #include <format>
++#else
++#error "Fcitx5Utils needs std::format or fmtlib with FCITX_USE_FMT defined"
++#endif
+ #include "macros.h"
+ #include "stringutils.h"
+ 
+@@ -217,6 +226,16 @@ LogMessageBuilder::LogMessageBuilder(std::ostream &out, LogLevel l,
+         try {
+             auto now = std::chrono::time_point_cast<std::chrono::microseconds>(
+                 std::chrono::system_clock::now());
++#if defined(FCITX_USE_FMT)
++            // fmt (>= 10) has no formatter for std::chrono::zoned_time, so
++            // the fallback formats the time point directly. Like
++            // std::format this prints UTC and keeps the microseconds;
++            // fmt::gmtime() would drop the sub-second part. The std::format
++            // path below uses the local time zone where the standard
++            // library provides time zones, so a fallback build logs its
++            // timestamps in UTC.
++            auto timeString = fmt::format("{:%F %T}", now);
++#else
+ #if __cpp_lib_chrono >= 201907L
+             auto current_zone = std::chrono::current_zone();
+             std::chrono::zoned_time zoned_time{current_zone, now};
+@@ -224,6 +243,7 @@ LogMessageBuilder::LogMessageBuilder(std::ostream &out, LogLevel l,
+             auto timeString = std::format("{:%F %T}", zoned_time);
+ #else
+             auto timeString = std::format("{:%F %T}", now);
++#endif
+ #endif
+             out_ << timeString << " ";
+         } catch (...) {
+diff --git a/src/lib/fcitx-utils/misc.cpp b/src/lib/fcitx-utils/misc.cpp
+index 6f9f8cb2..992c72d5 100644
+--- a/src/lib/fcitx-utils/misc.cpp
++++ b/src/lib/fcitx-utils/misc.cpp
+@@ -9,7 +9,16 @@
+ #include <cstdio>
+ #include <string>
+ #include <vector>
++#include <version>
++// std::format, or fmtlib when the build system defines FCITX_USE_FMT
++// because its std::format check failed; see the comment in i18n.h.
++#if defined(FCITX_USE_FMT)
++#include <fmt/core.h>
++#elif defined(__cpp_lib_format)
+ #include <format>
++#else
++#error "Fcitx5Utils needs std::format or fmtlib with FCITX_USE_FMT defined"
++#endif
+ #include "fs.h"
+ #include "log.h"
+ #include "misc_p.h"
+@@ -143,8 +152,12 @@ std::string getProcessName(pid_t pid) {
+ #elif defined(_WIN32)
+     FCITX_UNUSED(pid);
+     return {};
++#else
++#if defined(FCITX_USE_FMT)
++    auto path = fmt::format("/proc/{}/exe", pid);
+ #else
+     auto path = std::format("/proc/{}/exe", pid);
++#endif
+     if (auto link = fs::readlink(path)) {
+         return fs::baseName(*link);
+     }
+diff --git a/src/lib/fcitx-utils/semver.cpp b/src/lib/fcitx-utils/semver.cpp
+index a8b31d8e..ffbc5669 100644
+--- a/src/lib/fcitx-utils/semver.cpp
++++ b/src/lib/fcitx-utils/semver.cpp
+@@ -18,7 +18,16 @@
+ #include <utility>
+ #include <variant>
+ #include <vector>
++#include <version>
++// std::format, or fmtlib when the build system defines FCITX_USE_FMT
++// because its std::format check failed; see the comment in i18n.h.
++#if defined(FCITX_USE_FMT)
++#include <fmt/core.h>
++#elif defined(__cpp_lib_format)
+ #include <format>
++#else
++#error "Fcitx5Utils needs std::format or fmtlib with FCITX_USE_FMT defined"
++#endif
+ #include "charutils.h"
+ #include "misc.h"
+ #include "stringutils.h"
+@@ -160,7 +169,11 @@ void SemanticVersion::setMinor(uint32_t minor) { minor_ = minor; }
+ void SemanticVersion::setPatch(uint32_t patch) { patch_ = patch; }
+ 
+ std::string SemanticVersion::toString() const {
++#if defined(FCITX_USE_FMT)
++    std::string result = fmt::format("{0}.{1}.{2}", major_, minor_, patch_);
++#else
+     std::string result = std::format("{0}.{1}.{2}", major_, minor_, patch_);
++#endif
+     if (!preReleaseIds_.empty()) {
+         result.append("-");
+         result.append(preReleaseIds_.front().toString());
+-- 
+2.43.0
+
