@@ -1,0 +1,36 @@
+From b42efebafd0821a08d46526e89c55f0ccf928cd6 Mon Sep 17 00:00:00 2001
+From: Takuro Ashie <ashie@clear-code.com>
+Date: Tue, 27 Jul 2021 13:31:56 +0900
+Subject: [PATCH 2/2] Add cmake option ENABLE_METAINFO
+
+Signed-off-by: Takuro Ashie <ashie@clear-code.com>
+---
+ CMakeLists.txt | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index ae7c6cd..520661c 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -8,6 +8,8 @@ set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH} "${CMAKE_CURRENT_SOURCE_DIR}/cmake" ${C
+ include(FeatureSummary)
+ include(GNUInstallDirs)
+ include(ECMUninstallTarget)
++option(ENABLE_METAINFO "Enable AppStream metainfo" On)
++
+ 
+ option(ENABLE_TEST "Build Test" On)
+ option(ENABLE_COVERAGE "Build the project with gcov support (Need ENABLE_TEST=On)" Off)
+@@ -54,7 +56,9 @@ if (ENABLE_TEST)
+     endif()
+ endif ()
+ 
++if (ENABLE_METAINFO)
+ fcitx5_translate_desktop_file(org.fcitx.Fcitx5.Addon.Anthy.metainfo.xml.in
+     org.fcitx.Fcitx5.Addon.Anthy.metainfo.xml XML)
+ install(FILES "${CMAKE_CURRENT_BINARY_DIR}/org.fcitx.Fcitx5.Addon.Anthy.metainfo.xml" DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
++endif()
+ feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)
+-- 
+2.32.0
+
