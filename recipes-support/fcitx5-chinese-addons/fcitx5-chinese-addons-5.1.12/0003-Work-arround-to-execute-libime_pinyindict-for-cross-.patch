@@ -1,7 +1,9 @@
-From 54930b55fc4d414cf24627c3446b6dcf77927495 Mon Sep 17 00:00:00 2001
+From b3cbe935ab37546506b7f812f62f206fbc2d581b Mon Sep 17 00:00:00 2001
 From: Takuro Ashie <ashie@clear-code.com>
 Date: Thu, 19 Aug 2021 09:56:47 +0900
 Subject: [PATCH 3/3] Work arround to execute libime_pinyindict for cross build
+
+Upstream-Status: Inappropriate [OE-specific native tool lookup]
 
 Signed-off-by: Takuro Ashie <ashie@clear-code.com>
 ---
@@ -24,5 +26,5 @@ index 9e06e48..b6d215d 100644
    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/chaizi.dict" DESTINATION "${FCITX_INSTALL_PKGDATADIR}/pinyin")
  endif()
 -- 
-2.32.0
+2.43.0
 
