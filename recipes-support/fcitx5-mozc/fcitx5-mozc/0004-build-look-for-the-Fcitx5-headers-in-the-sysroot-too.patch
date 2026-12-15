@@ -1,0 +1,36 @@
+From 4af1369139742650c21a0bc18ac8527b67aa4c97 Mon Sep 17 00:00:00 2001
+From: Takuro Ashie <ashie@clear-code.com>
+Date: Wed, 16 Dec 2026 00:45:15 +0900
+Subject: [PATCH 4/4] build: resolve Fcitx5 header paths within the sysroot
+
+The Fcitx5 include paths are derived from CMAKE_INSTALL_PREFIX without
+accounting for the sysroot. Prepend CMAKE_SYSROOT to resolve these
+target paths within the sysroot when cross-compiling. When no sysroot
+is set, the paths remain unchanged.
+
+Upstream-Status: Pending
+Signed-off-by: Takuro Ashie <ashie@clear-code.com>
+---
+ src/unix/fcitx5/CMakeLists.txt | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/src/unix/fcitx5/CMakeLists.txt b/src/unix/fcitx5/CMakeLists.txt
+index de446b4..1f231d7 100644
+--- a/src/unix/fcitx5/CMakeLists.txt
++++ b/src/unix/fcitx5/CMakeLists.txt
+@@ -21,9 +21,11 @@ target_include_directories(mozc PRIVATE
+ )
+ 
+ if (LINUX)
++    # The headers of Fcitx5 are found in the installation it is built against,
++    # which is inside the sysroot when cross-compiling.
+     target_include_directories(mozc PRIVATE
+-        "${CMAKE_INSTALL_PREFIX}/include"
+-        "${CMAKE_INSTALL_PREFIX}/include/Fcitx5/Module"
++        "${CMAKE_SYSROOT}${CMAKE_INSTALL_PREFIX}/include"
++        "${CMAKE_SYSROOT}${CMAKE_INSTALL_PREFIX}/include/Fcitx5/Module"
+     )
+ elseif (APPLE AND NOT IOS)
+     target_include_directories(mozc PRIVATE
+-- 
+2.43.0

@@ -1,0 +1,36 @@
+From 1c81bb4718dac397c2da6e7aa9a421740fe5566b Mon Sep 17 00:00:00 2001
+From: Takuro Ashie <ashie@clear-code.com>
+Date: Wed, 16 Dec 2026 00:36:00 +0900
+Subject: [PATCH 3/4] build: find Fcitx5CompilerSettings.cmake next to the
+ package found
+
+FCITX_INSTALL_CMAKECONFIG_DIR records an absolute installation path,
+which may not point to the staged files when using a sysroot. Locate
+Fcitx5CompilerSettings.cmake relative to the Fcitx5Utils package file
+found by find_package() instead.
+
+Upstream-Status: Pending
+Signed-off-by: Takuro Ashie <ashie@clear-code.com>
+---
+ CMakeLists.txt | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index d546c8f..52f496d 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -60,6 +60,11 @@ if (BUILD_MOZC_ADDON)
+     find_package(Fcitx5Core 5.1.12 REQUIRED)
+     find_package(Fcitx5Module REQUIRED COMPONENTS Clipboard)
+ 
+-    include("${FCITX_INSTALL_CMAKECONFIG_DIR}/Fcitx5Utils/Fcitx5CompilerSettings.cmake")
++    # FCITX_INSTALL_CMAKECONFIG_DIR records an absolute installation path
++    # that may not point into the sysroot. Locate the compiler settings
++    # relative to the Fcitx5Utils package file found by find_package()
++    # instead.
++    get_filename_component(FCITX5_CMAKECONFIG_DIR "${Fcitx5Utils_CONFIG}" DIRECTORY)
++    include("${FCITX5_CMAKECONFIG_DIR}/Fcitx5CompilerSettings.cmake")
+     add_subdirectory(src/unix/fcitx5)
+ endif()
+-- 
+2.43.0

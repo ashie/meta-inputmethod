@@ -1,0 +1,29 @@
+From 051aef0fa00b99f876b95dcd672625cdf7339326 Mon Sep 17 00:00:00 2001
+From: Takuro Ashie <ashie@clear-code.com>
+Date: Tue, 15 Dec 2026 22:12:44 +0900
+Subject: [PATCH 2/4] build: use python3 instead of python in base.cmake
+
+Invoke gen_config_file_stream_data.py with "python3" so it also works
+in environments that provide "python3" but no "python" command.
+
+Upstream-Status: Pending
+Signed-off-by: Takuro Ashie <ashie@clear-code.com>
+---
+ cmake/base.cmake | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/cmake/base.cmake b/cmake/base.cmake
+index 2246dbc..c1b3844 100644
+--- a/cmake/base.cmake
++++ b/cmake/base.cmake
+@@ -40,7 +40,7 @@ list(TRANSFORM composition_table PREPEND "preedit/")
+ 
+ add_custom_command(
+     OUTPUT "${config_file_stream_data_inc}"
+-    COMMAND python "${MOZC_SRC_DIR}/base/gen_config_file_stream_data.py" --output "${config_file_stream_data_inc}" ${composition_table} ${keymap_files}
++    COMMAND python3 "${MOZC_SRC_DIR}/base/gen_config_file_stream_data.py" --output "${config_file_stream_data_inc}" ${composition_table} ${keymap_files}
+     WORKING_DIRECTORY "${MOZC_SRC_DIR}/data"
+     COMMENT "Generating config_file_stream_data.inc"
+ )
+-- 
+2.43.0
