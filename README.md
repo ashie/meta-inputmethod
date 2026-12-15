@@ -4,7 +4,8 @@ OpenEmbedded/Yocto BSP layer for inputmethod
 This layer provides recipes for multilingual input methods used with
 OpenEmbedded and/or Yocto.
 
-This layer depends on meta-openembedded and poky layers.
+This layer targets Yocto Project 5.0 (Scarthgap) and depends on OE-Core
+(for example, from Poky) and meta-openembedded/meta-oe.
 
 Contributing
 ------------
@@ -59,10 +60,10 @@ Quick Start
 #### How to build
 
 * Clone this layer:
-  `git clone git@gitlab.com:clear-code/meta-inputmethod.git `
-* Add meta-inputmethod to you bblayers.conf:
+   `git clone git@gitlab.com:clear-code/meta-inputmethod.git`
+* Add meta-inputmethod to your bblayers.conf:
   `bitbake-layers add-layer /path/to/meta-inputmethod`
-* Add following lines to your local.conf:
+* Add the following lines to your local.conf:
 ```
 # Japanese
 IMAGE_INSTALL:append = " fcitx5-anthy          source-han-sans-jp-fonts "
@@ -72,7 +73,7 @@ IMAGE_INSTALL:append = " fcitx5-chewing        source-han-sans-tw-fonts "
 IMAGE_INSTALL:append = " fcitx5-chinese-addons source-han-sans-cn-fonts "
 # Korean
 IMAGE_INSTALL:append = " fcitx5-hangul         source-han-sans-kr-fonts "
-# Other launguages
+# Other languages
 IMAGE_INSTALL:append = " fcitx5-m17n "
 # If you need GTK on Weston
 IMAGE_INSTALL:append = " gtk-wayland-textinputv1 "
@@ -81,12 +82,12 @@ IMAGE_INSTALL:append = " gtk-wayland-textinputv1 "
 
 #### How to run
 
-* Add following lines to your /etc/xdg/weston/weston.ini
+* Add the following lines to your /etc/xdg/weston/weston.ini
 ```
 [input-method]
 path=/usr/bin/fcitx5
 ```
-* Add following lines to your /etc/xdg/fcitx5/profile
+* Add the following lines to your /etc/xdg/fcitx5/profile
 ```
 [Groups/0]
 Name=Default
@@ -112,7 +113,7 @@ Name=hangul
 
 #### How to input on GTK application on Weston
 
-Set a environment variable `GTK_IM_MODULE=wltextinputv1` if you need to use Fcitx5 on GTK applications on Weston:
+Set the environment variable `GTK_IM_MODULE=wltextinputv1` if you need to use Fcitx5 on GTK applications on Weston:
 
 e.g.)
 
